@@ -1,0 +1,13 @@
+# Helm dependency build artifacts (regenerated from file://../../app)
+helm/charts/*/charts/
+helm/charts/*/Chart.lock
+*.tgz
+
+# Local renders
+rendered/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

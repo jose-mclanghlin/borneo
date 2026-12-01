@@ -1,0 +1,139 @@
+app:
+  namespace:
+    name: promotions
+    primary: true
+    labels:
+      owner: devops
+      team: platform-devops
+      istio.io/dataplane-mode: ambient
+
+  configMap:
+    name: promotions-sync-worker-config-map
+    annotations:
+      description: Configuration for the Promotions Sync Worker (Temporal)
+    data:
+      SERVICE_NAME: promotions-sync-worker
+
+  serviceAccount:
+    name: promotions-sync-worker
+
+  service:
+    name: promotions-sync-worker-svc
+    type: ClusterIP
+    portName: http
+    appProtocol: http
+    port: 3043
+    targetPort: 3043
+    selector:
+      app: promotions-sync-worker
+
+  secretStore:
+    name: aws-secretsmanager
+    provider:
+      type: aws
+      aws:
+        service: SecretsManager
+        region: us-east-2
+
+  externalSecret:
+    name: promotions-sync-worker-secrets
+    namespace: promotions
+    labels:
+      app: promotions-sync-worker
+    secretStoreRef:
+      name: aws-secretsmanager
+      kind: SecretStore
+    data:
+      - secretKey: PROMOTIONS_API_APP_ID
+        remoteKey: /prod/promotions/promotions-api
+        property: promotions_api_app_id
+      - secretKey: PROMOTIONS_API_SECRET_KEY
+        remoteKey: /prod/promotions/promotions-api
+        property: promotions_api_secret_key
+
+  deployment:
+    name: promotions-sync-worker-deployment
+    replicas: 3
+    minReadySeconds: 10
+    terminationGracePeriodSeconds: 60
+    revisionHistoryLimit: 3
+    progressDeadlineSeconds: 1200
+    labels:
+      app: promotions-sync-worker
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 1
+        maxUnavailable: 0
+    nodeSelector:
+      example.com/nodepool: arm64
+    topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            app: promotions-sync-worker
+        maxSkew: 1
+        matchLabelKeys:
+          - pod-template-hash
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+      - labelSelector:
+          matchLabels:
+            app: promotions-sync-worker
+        maxSkew: 1
+        matchLabelKeys:
+          - pod-template-hash
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+    serviceAccount: promotions-sync-worker
+    container:
+      name: promotions-sync-worker
+      lifecycle:
+        preStop:
+          sleep:
+            seconds: 10
+      image: 123456789012.dkr.ecr.us-east-2.amazonaws.com/example/promotions-sync-worker:1.0.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 3043
+      readinessProbe:
+        httpGet:
+          path: /health
+          port: 3043
+        periodSeconds: 10
+        timeoutSeconds: 2
+        failureThreshold: 3
+      livenessProbe:
+        httpGet:
+          path: /health
+          port: 3043
+        periodSeconds: 20
+        timeoutSeconds: 2
+        failureThreshold: 3
+      startupProbe:
+        enable: true
+        httpGet:
+          path: /health
+          port: 3043
+        periodSeconds: 5
+        failureThreshold: 24
+      envFrom:
+        - configMapRef:
+            name: promotions-sync-worker-config-map
+        - secretRef:
+            name: promotions-sync-worker-secrets
+      resources:
+        limits:
+          cpu: 512m
+          memory: 512Mi
+        requests:
+          cpu: 50m
+          memory: 512Mi
+
+  podDisruptionBudget:
+    name: promotions-sync-worker-pdb
+    labels:
+      app: promotions-sync-worker
+    maxUnavailable: 1
+    unhealthyPodEvictionPolicy: AlwaysAllow
+    selector:
+      app: promotions-sync-worker

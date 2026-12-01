@@ -1,0 +1,95 @@
+{{- include "chart.migrationGuard" . -}}
+{{- $m := .Values.migration | default dict -}}
+{{- if $m.enabled }}
+{{- $d := .Values.deployment -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "chart.migrationName" . }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- toYaml (default $d.labels $m.labels) | nindent 4 }}
+    app.kubernetes.io/component: migration
+  annotations:
+    argocd.argoproj.io/hook: {{ $m.hook | default "Sync" }}
+    argocd.argoproj.io/hook-delete-policy: {{ $m.hookDeletePolicy | default "BeforeHookCreation" }}
+    {{ include "chart.migrationSyncWave" (dict "root" . "offset" 0) }}
+    {{- with $m.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  backoffLimit: {{ $m.backoffLimit | default 0 }}
+  completions: 1
+  parallelism: 1
+  activeDeadlineSeconds: {{ $m.activeDeadlineSeconds | default 900 }}
+  ttlSecondsAfterFinished: {{ $m.ttlSecondsAfterFinished | default 86400 }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ include "chart.migrationName" . }}
+        app.kubernetes.io/component: migration
+        version: {{ include "chart.versionLabel" . | quote }}
+        {{- with $m.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with $m.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      {{- with (default $d.nodeSelector $m.nodeSelector) }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (default $d.tolerations $m.tolerations) }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (default $d.podSecurityContext $m.podSecurityContext) }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (default $d.serviceAccount $m.serviceAccount) }}
+      serviceAccountName: {{ . }}
+      {{- end }}
+      {{- if $d.container.enableImagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml $d.container.imagePullSecrets | nindent 8 }}
+      {{- end }}
+      {{- with $m.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $m.containerName | default "migration" }}
+          image: "{{ $d.container.image }}"
+          imagePullPolicy: {{ $d.container.imagePullPolicy | default "IfNotPresent" }}
+          {{- with $m.command }}
+          command:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $m.args }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with (default $d.container.envFrom $m.envFrom) }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $m.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml ($m.resources | default $d.container.resources) | nindent 12 }}
+          {{- with (default $d.container.securityContext $m.securityContext) }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $m.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

@@ -1,0 +1,28 @@
+{{- $rolloutService := include "chart.rolloutServiceName" . }}
+{{- if $rolloutService }}
+{{- $useWaypoint := include "chart.serviceWaypoint" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $rolloutService }}
+  namespace: {{ .Values.namespace.name }}
+  {{- if or .Values.service.labels $useWaypoint }}
+  labels:
+    {{- with .Values.service.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- if $useWaypoint }}
+    istio.io/use-waypoint: {{ $useWaypoint }}
+    {{- end }}
+  {{- end }}
+spec:
+  selector:
+    app: {{ .Values.service.selector.app }}
+  ports:
+    - protocol: TCP
+      name: {{ .Values.service.portName | default "http" }}
+      appProtocol: {{ .Values.service.appProtocol | default "http" }}
+      port: {{ .Values.service.port }}
+      targetPort: {{ .Values.service.targetPort }}
+  type: ClusterIP
+{{- end }}

@@ -1,0 +1,25 @@
+suite: values schema
+templates:
+  - templates/01-deployment.yaml
+values:
+  - values/base.yaml
+tests:
+  - it: accepts the base values
+    asserts:
+      - isKind:
+          of: Deployment
+
+  - it: rejects an unknown key such as a typo
+    set:
+      deployment.replica: 3
+    asserts:
+      - failedTemplate: {}
+
+  - it: rejects a PodDisruptionBudget with both minAvailable and maxUnavailable
+    set:
+      podDisruptionBudget:
+        name: demo-pdb
+        minAvailable: 1
+        maxUnavailable: 1
+    asserts:
+      - failedTemplate: {}

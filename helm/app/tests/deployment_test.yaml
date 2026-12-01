@@ -1,0 +1,128 @@
+suite: deployment
+templates:
+  - templates/01-deployment.yaml
+values:
+  - values/base.yaml
+tests:
+  - it: applies secure pod and container defaults
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 10001
+      - equal:
+          path: spec.template.spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - contains:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          content: ALL
+      - equal:
+          path: spec.template.spec.enableServiceLinks
+          value: false
+
+  - it: derives the pod version label from the image tag without touching the selector
+    asserts:
+      - equal:
+          path: spec.template.metadata.labels.version
+          value: "1.4.2"
+      - notExists:
+          path: spec.selector.matchLabels.version
+
+  - it: adds pod-template-hash to spread constraints so only the new revision counts
+    set:
+      deployment.topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: demo
+    asserts:
+      - equal:
+          path: spec.template.spec.topologySpreadConstraints[0].matchLabelKeys
+          value:
+            - pod-template-hash
+
+  - it: renders probes and strips the startupProbe enable flag
+    set:
+      deployment.container.readinessProbe:
+        httpGet:
+          path: /health
+          port: 8080
+      deployment.container.startupProbe:
+        enable: true
+        httpGet:
+          path: /health
+          port: 8080
+        failureThreshold: 24
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /health
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.failureThreshold
+          value: 24
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe.enable
+
+  - it: omits the startupProbe when it is not enabled
+    set:
+      deployment.container.startupProbe:
+        enable: false
+        httpGet:
+          path: /health
+          port: 8080
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+
+  - it: emits the termination grace period and preStop hook
+    set:
+      deployment.terminationGracePeriodSeconds: 60
+      deployment.container.lifecycle:
+        preStop:
+          sleep:
+            seconds: 10
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 60
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.sleep.seconds
+          value: 10
+
+  - it: annotates the workload for Reloader when it has config and secrets
+    set:
+      configMap:
+        name: demo-config
+        data:
+          LOG_LEVEL: info
+      externalSecret:
+        name: demo-secrets
+        namespace: demo
+        secretStoreRef:
+          name: aws-secretsmanager
+          kind: SecretStore
+        data: []
+    asserts:
+      - equal:
+          path: metadata.annotations["configmap.reloader.stakater.com/reload"]
+          value: demo-config
+      - equal:
+          path: metadata.annotations["secret.reloader.stakater.com/reload"]
+          value: demo-secrets
+
+  - it: fails when a rollout is enabled without a strategy
+    set:
+      rollout:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: rollout.enabled requires rollout.strategy (canary or blueGreen)

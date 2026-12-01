@@ -1,0 +1,28 @@
+{{- if .Values.vpa }}
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: {{ .Values.vpa.name }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- toYaml .Values.vpa.labels | nindent 4 }}
+spec:
+  targetRef:
+    {{- include "chart.workloadRef" . | nindent 4 }}
+    name: {{ .Values.deployment.name }}
+  updatePolicy:
+    updateMode: {{ .Values.vpa.updateMode }}
+  resourcePolicy:
+    containerPolicies:
+      - containerName: {{ .Values.deployment.container.name }}
+        minAllowed:
+          cpu: {{ .Values.vpa.minAllowed.cpu }}
+          memory: {{ .Values.vpa.minAllowed.memory }}
+        maxAllowed:
+          cpu: {{ .Values.vpa.maxAllowed.cpu }}
+          memory: {{ .Values.vpa.maxAllowed.memory }}
+        controlledResources: {{- toYaml .Values.vpa.controlledResources | nindent 10 }}
+        {{- with .Values.vpa.controlledValues }}
+        controlledValues: {{ . }}
+        {{- end }}
+{{- end }}

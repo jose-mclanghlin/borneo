@@ -1,0 +1,67 @@
+{{- range $vs := list .Values.virtualService .Values.externalVirtualService }}
+{{- if $vs }}
+{{- /* Accept either a single route declared at the top level (legacy shape) or a
+       routes list, so one VirtualService can own every path of a namespace. */}}
+{{- $routes := $vs.routes | default (list (dict
+      "uriPrefix" $vs.uriPrefix
+      "method" $vs.method
+      "headerUser" $vs.headerUser
+      "queryVersion" $vs.queryVersion
+      "destinationHost" $vs.destinationHost
+      "destinationPort" $vs.destinationPort
+      "timeout" $vs.timeout
+      "retries" $vs.retries
+      "corsPolicy" $vs.corsPolicy)) }}
+---
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ $vs.name }}
+  namespace: {{ $.Values.namespace.name }}
+  {{- with $vs.labels }}
+  labels:
+{{ toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  hosts:
+    - {{ $vs.host }}
+  gateways:
+    - {{ $vs.gateway }}
+  http:
+    {{- range $routes }}
+    - match:
+        - uri:
+            prefix: {{ .uriPrefix }}
+        {{- if .method }}
+        - method:
+            exact: {{ .method }}
+        {{- end }}
+        {{- if .headerUser }}
+        - headers:
+            x-user:
+              exact: {{ .headerUser }}
+        {{- end }}
+        {{- if .queryVersion }}
+        - queryParams:
+            version:
+              exact: {{ .queryVersion }}
+        {{- end }}
+      route:
+        - destination:
+            host: {{ .destinationHost | default $vs.destinationHost }}
+            port:
+              number: {{ .destinationPort | default $vs.destinationPort }}
+      {{- with (.timeout | default $vs.timeout) }}
+      timeout: {{ . }}
+      {{- end }}
+      {{- with (.retries | default $vs.retries) }}
+      retries:
+{{ toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with (.corsPolicy | default $vs.corsPolicy) }}
+      corsPolicy:
+{{ toYaml . | nindent 8 }}
+      {{- end }}
+    {{- end }}
+{{- end }}
+{{- end }}

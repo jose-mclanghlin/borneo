@@ -1,0 +1,166 @@
+app:
+  namespace:
+    name: catalog
+    primary: true
+    labels:
+      owner: devops
+      team: platform-devops
+      istio.io/dataplane-mode: ambient
+
+  configMap:
+    name: catalog-config-map
+    annotations:
+      description: Configuration for the Catalog service
+    data:
+      SERVICE_NAME: catalog
+
+  service:
+    name: catalog-svc
+    type: ClusterIP
+    portName: http
+    appProtocol: http
+    port: 3036
+    targetPort: 3036
+    selector:
+      app: catalog
+
+  secretStore:
+    name: aws-secretsmanager
+    provider:
+      type: aws
+      aws:
+        service: SecretsManager
+        region: us-east-2
+
+  externalSecret:
+    name: catalog-secrets
+    namespace: catalog
+    labels:
+      app: catalog
+    secretStoreRef:
+      name: aws-secretsmanager
+      kind: SecretStore
+    data:
+      - secretKey: DB_HOST
+        remoteKey: /prod/catalog/catalog
+        property: db_host
+      - secretKey: DB_PASSWORD
+        remoteKey: /prod/catalog/catalog
+        property: db_password
+
+  deployment:
+    name: catalog-deployment
+    replicas: 3
+    minReadySeconds: 10
+    terminationGracePeriodSeconds: 60
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxSurge: 1
+        maxUnavailable: 0
+    revisionHistoryLimit: 3
+    progressDeadlineSeconds: 1200
+    labels:
+      app: catalog
+    nodeSelector:
+      example.com/nodepool: arm64
+    topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            app: catalog
+        maxSkew: 1
+        matchLabelKeys:
+          - pod-template-hash
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+      - labelSelector:
+          matchLabels:
+            app: catalog
+        maxSkew: 1
+        matchLabelKeys:
+          - pod-template-hash
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: DoNotSchedule
+    container:
+      name: catalog
+      lifecycle:
+        preStop:
+          sleep:
+            seconds: 10
+      image: 123456789012.dkr.ecr.us-east-2.amazonaws.com/example/catalog:1.0.0
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 3036
+      readinessProbe:
+        httpGet:
+          path: /catalog/health
+          port: 3036
+        periodSeconds: 10
+        timeoutSeconds: 2
+        failureThreshold: 3
+      livenessProbe:
+        httpGet:
+          path: /catalog/health
+          port: 3036
+        periodSeconds: 20
+        timeoutSeconds: 2
+        failureThreshold: 3
+      startupProbe:
+        enable: true
+        httpGet:
+          path: /catalog/health
+          port: 3036
+        periodSeconds: 5
+        failureThreshold: 24
+      envFrom:
+        - configMapRef:
+            name: catalog-config-map
+        - secretRef:
+            name: catalog-secrets
+      resources:
+        limits:
+          memory: 640Mi
+          cpu: 512m
+        requests:
+          memory: 640Mi
+          cpu: 75m
+
+  podDisruptionBudget:
+    name: catalog-pdb
+    labels:
+      app: catalog
+    maxUnavailable: 1
+    unhealthyPodEvictionPolicy: AlwaysAllow
+    selector:
+      app: catalog
+
+  waypoint:
+    enabled: false
+
+  externalVirtualService:
+    name: catalog-external
+    labels:
+      app: catalog
+    host: api.example.com
+    gateway: istio-ingress/external-gateway
+    routes:
+      - uriPrefix: /catalog
+        destinationHost: catalog-svc.catalog.svc.cluster.local
+        destinationPort: 3036
+    timeout: 300s
+    corsPolicy:
+      allowOrigins:
+        - exact: https://admin.example.com
+      allowMethods:
+        - GET
+        - PUT
+        - POST
+        - DELETE
+        - PATCH
+        - OPTIONS
+      allowHeaders:
+        - x-api-key
+        - authorization
+        - content-type
+      allowCredentials: true
+      maxAge: 1728000s

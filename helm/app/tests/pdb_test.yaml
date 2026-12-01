@@ -1,0 +1,30 @@
+suite: pod disruption budget
+templates:
+  - templates/14-pdb.yaml
+values:
+  - values/base.yaml
+tests:
+  - it: is not rendered unless configured
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: defaults the selector to the deployment labels
+    set:
+      podDisruptionBudget:
+        name: demo-pdb
+        maxUnavailable: 1
+        unhealthyPodEvictionPolicy: AlwaysAllow
+    asserts:
+      - isKind:
+          of: PodDisruptionBudget
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - equal:
+          path: spec.unhealthyPodEvictionPolicy
+          value: AlwaysAllow
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app: demo

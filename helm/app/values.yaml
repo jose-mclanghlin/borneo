@@ -1,0 +1,164 @@
+namespace:
+  name: my-namespace
+  primary: false   # Set to true in the app that owns the namespace (creates Namespace + LimitRange)
+  labels:
+    owner: devops
+    team: "platform-devops"
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: v1.37
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: v1.37
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: v1.37
+
+configMap: null
+
+service:
+  name: example-app-service
+  type: ClusterIP
+  portName: http
+  appProtocol: http
+  port: 80
+  targetPort: 8080
+  selector:
+    app: example-app
+  useWaypoint: false
+
+deployment:
+  name: example-app-deployment
+  replicas: 1
+  minReadySeconds: 0
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 1200
+  enableServiceLinks: false
+
+  strategy: {}
+
+  labels:
+    app: example-app
+
+  annotations:
+    description: Deployment for the Example App service
+
+  podAnnotations: {}
+
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    seccompProfile:
+      type: RuntimeDefault
+
+  serviceAccount: ""
+  initContainers: []
+  sidecars: []
+
+  container:
+    name: app-container
+    image: your-registry/your-app
+    imagePullPolicy: IfNotPresent
+
+    command: null
+    arguments: null
+
+    ports:
+      - containerPort: 80
+
+    envFrom:
+      - configMapRef:
+          name: example-app-config
+      - secretRef:
+          name: example-app-secrets
+
+    env: []
+    volumeMounts: null
+    volumes: null
+
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 250m
+        memory: 256Mi
+
+    livenessProbe: {}
+
+    readinessProbe: {}
+
+    startupProbe: {}
+
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+
+    enableImagePullSecrets: false
+    imagePullSecrets:
+      - name: registry-secret
+
+  affinity: {}
+
+  nodeSelector: {}
+
+  topologySpreadConstraints: []
+
+pvc: null
+
+virtualService: null
+externalVirtualService: null
+
+rollout: null
+
+hpa: null
+
+vpa: null
+
+externalSecret: null
+
+serviceAccount: null
+
+secretStore: null
+
+registry: null
+
+ingress: null
+
+podDisruptionBudget: null
+
+reloader:
+  enabled: true
+
+sleep:
+  enabled: false
+  weekdays: "1-5"
+  sleepAt: "17:00"
+  wakeUpAt: "08:00"
+  timeZone: "America/Asuncion"
+
+waypoint:
+  enabled: false
+  for: service
+  doNotDisrupt: true
+  hpa:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 80
+  pdb:
+    enabled: true
+    maxUnavailable: 1
+
+migration:
+  enabled: false
+  hook: Sync
+  hookDeletePolicy: BeforeHookCreation
+  syncWave: "1"
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 86400
+  containerName: migration
+  command: null
+  args: null
+  env: []

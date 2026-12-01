@@ -1,0 +1,34 @@
+suite: namespace ownership
+templates:
+  - templates/00-namespace.yaml
+  - templates/11-limit-range.yaml
+values:
+  - values/base.yaml
+tests:
+  - it: creates the Namespace and LimitRange when the chart owns the namespace
+    asserts:
+      - isKind:
+          of: Namespace
+        template: templates/00-namespace.yaml
+      - equal:
+          path: metadata.labels["pod-security.kubernetes.io/enforce"]
+          value: baseline
+        template: templates/00-namespace.yaml
+      - isKind:
+          of: LimitRange
+        template: templates/11-limit-range.yaml
+      - equal:
+          path: metadata.namespace
+          value: demo
+        template: templates/11-limit-range.yaml
+
+  - it: renders nothing for a service that only joins the namespace
+    set:
+      namespace.primary: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/00-namespace.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/11-limit-range.yaml

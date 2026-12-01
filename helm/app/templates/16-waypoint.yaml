@@ -1,0 +1,77 @@
+# See more: https://oneuptime.com/blog/post/2026-02-09-istio-waypoint-proxies-ambient/view
+# See more: https://istio.io/latest/es/docs/ambient/usage/waypoint/
+{{- include "chart.waypointGuard" . -}}
+{{- if .Values.waypoint }}
+{{- if .Values.waypoint.enabled }}
+{{- $pdb := .Values.waypoint.pdb | default dict }}
+{{- $hpa := .Values.waypoint.hpa | default dict }}
+{{- $syncWave := .Values.waypoint.syncWave | default "-1" | quote }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ include "chart.waypointName" . }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    istio.io/waypoint-for: {{ .Values.waypoint.for | default "service" }}
+    {{- with .Values.waypoint.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $syncWave }}
+    {{- if or (not (hasKey .Values.waypoint "doNotDisrupt")) .Values.waypoint.doNotDisrupt }}
+    karpenter.sh/do-not-disrupt: "true"
+    {{- end }}
+    {{- with .Values.waypoint.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  gatewayClassName: istio-waypoint
+  listeners:
+    - name: mesh
+      port: 15008
+      protocol: HBONE
+{{- if or (not (hasKey $pdb "enabled")) $pdb.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ printf "%s-pdb" (include "chart.waypointName" .) }}
+  namespace: {{ .Values.namespace.name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $syncWave }}
+spec:
+  {{- if $pdb.minAvailable }}
+  minAvailable: {{ $pdb.minAvailable }}
+  {{- else }}
+  maxUnavailable: {{ $pdb.maxUnavailable | default 1 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: {{ include "chart.waypointName" . }}
+{{- end }}
+{{- if or (not (hasKey $hpa "enabled")) $hpa.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ printf "%s-hpa" (include "chart.waypointName" .) }}
+  namespace: {{ .Values.namespace.name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ $syncWave }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "chart.waypointName" . }}
+  minReplicas: {{ $hpa.minReplicas | default 2 }}
+  maxReplicas: {{ $hpa.maxReplicas | default 4 }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $hpa.targetCPUUtilizationPercentage | default 80 }}
+{{- end }}
+{{- end }}
+{{- end }}

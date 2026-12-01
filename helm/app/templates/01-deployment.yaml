@@ -1,0 +1,145 @@
+{{- include "chart.rolloutGuard" . }}
+{{ include "chart.workloadRef" . }}
+metadata:
+  name: {{ .Values.deployment.name }}
+  namespace: {{ .Values.namespace.name }}
+  labels:
+    {{- toYaml .Values.deployment.labels | nindent 4 }}
+  {{- $wave := include "chart.migrationSyncWave" (dict "root" . "offset" 1) }}
+  {{- $reload := include "chart.reloaderAnnotations" . | trim }}
+  {{- if or .Values.deployment.annotations $wave $reload }}
+  annotations:
+    {{- with .Values.deployment.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- with $wave }}
+    {{ . }}
+    {{- end }}
+    {{- with $reload }}
+    {{- . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.deployment.replicas }}
+  revisionHistoryLimit: {{ .Values.deployment.revisionHistoryLimit | default 3 }}
+  progressDeadlineSeconds: {{ .Values.deployment.progressDeadlineSeconds | default 1200 }}
+  minReadySeconds: {{ .Values.deployment.minReadySeconds | default 0 }}
+  {{- if include "chart.rolloutEnabled" . }}
+  {{- with .Values.rollout.progressDeadlineAbort }}
+  progressDeadlineAbort: {{ . }}
+  {{- end }}
+  strategy:
+    {{- toYaml .Values.rollout.strategy | nindent 4 }}
+  {{- else if not (empty .Values.deployment.strategy) }}
+  strategy:
+    {{- toYaml .Values.deployment.strategy | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- toYaml .Values.deployment.labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- toYaml .Values.deployment.labels | nindent 8 }}
+        {{- /* Istio/Kiali canonical version label. Lives only on the pod
+               template - spec.selector.matchLabels above is immutable and
+               must keep matching the existing ReplicaSets. */}}
+        version: {{ include "chart.versionLabel" . | quote }}
+      {{- if .Values.deployment.podAnnotations }}
+      annotations:
+        {{- toYaml .Values.deployment.podAnnotations | nindent 8 }}
+      {{- end }}
+    spec:
+      enableServiceLinks: {{ .Values.deployment.enableServiceLinks | default false }}
+      {{- with .Values.deployment.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
+     {{- if not (empty .Values.deployment.podSecurityContext) }}
+      securityContext:
+        {{- toYaml .Values.deployment.podSecurityContext | nindent 8 }}
+      {{- end }}
+      {{- if not (empty .Values.deployment.affinity) }}
+      affinity:
+        {{- toYaml .Values.deployment.affinity | nindent 8 }}
+      {{- end }}
+      {{- if not (empty .Values.deployment.nodeSelector) }}
+      nodeSelector:
+        {{- toYaml .Values.deployment.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if not (empty .Values.deployment.topologySpreadConstraints) }}
+      {{- $spread := list }}
+      {{- $hashKey := ternary "rollouts-pod-template-hash" "pod-template-hash" (eq (include "chart.rolloutEnabled" .) "true") }}
+      {{- range .Values.deployment.topologySpreadConstraints }}
+      {{- $constraint := deepCopy . }}
+      {{- if and (hasKey $constraint "labelSelector") (not (hasKey $constraint "matchLabelKeys")) }}
+      {{- $_ := set $constraint "matchLabelKeys" (list $hashKey) }}
+      {{- end }}
+      {{- $spread = append $spread $constraint }}
+      {{- end }}
+      topologySpreadConstraints:
+        {{- toYaml $spread | nindent 8 }}
+      {{- end }}
+      {{- if .Values.deployment.container.enableImagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml .Values.deployment.container.imagePullSecrets | nindent 8 }}
+      {{- end }}
+      {{- with .Values.deployment.container.volumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if not (empty .Values.deployment.serviceAccount) }}
+      serviceAccountName:  {{- toYaml .Values.deployment.serviceAccount | nindent 8 }}
+      {{- end }}
+      {{- if not (empty .Values.deployment.initContainers) }}
+      initContainers:
+        {{- toYaml .Values.deployment.initContainers | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Values.deployment.container.name }}
+          image: "{{ .Values.deployment.container.image }}"
+          imagePullPolicy: {{ .Values.deployment.container.imagePullPolicy | default "IfNotPresent" }}
+          {{- if .Values.deployment.container.command }}
+          command:
+            {{- toYaml .Values.deployment.container.command | nindent 12 }}
+          {{- end }}
+          {{- if .Values.deployment.container.arguments }}
+          args:
+            {{- toYaml .Values.deployment.container.arguments | nindent 12 }}
+          {{- end }}
+          ports:
+            {{- toYaml .Values.deployment.container.ports | nindent 12 }}
+          envFrom:
+            {{- toYaml .Values.deployment.container.envFrom | nindent 12 }}
+          {{- if not (empty .Values.deployment.container.env) }}
+          env:
+            {{- toYaml .Values.deployment.container.env | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.deployment.container.resources | nindent 12 }}
+          {{- if not (empty .Values.deployment.container.livenessProbe) }}
+          livenessProbe:
+            {{- toYaml .Values.deployment.container.livenessProbe | nindent 12 }}
+          {{- end }}
+          {{- if not (empty .Values.deployment.container.readinessProbe) }}
+          readinessProbe:
+            {{- toYaml .Values.deployment.container.readinessProbe | nindent 12 }}
+          {{- end }}
+          {{- if and .Values.deployment.container.startupProbe .Values.deployment.container.startupProbe.enable }}
+          startupProbe:
+            {{- omit .Values.deployment.container.startupProbe "enable" | toYaml | nindent 12 }}
+          {{- end }}
+          {{- if not (empty .Values.deployment.container.securityContext) }}
+          securityContext:
+            {{- toYaml .Values.deployment.container.securityContext | nindent 12 }}
+          {{- end }}
+          {{- with .Values.deployment.container.lifecycle }}
+          lifecycle:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.deployment.container.volumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- if not (empty .Values.deployment.sidecars) }}
+        {{- toYaml .Values.deployment.sidecars | nindent 8 }}
+        {{- end }}

@@ -1,0 +1,15 @@
+{{- if and .Values.namespace.primary .Values.sleep .Values.sleep.enabled }}
+apiVersion: kube-green.com/v1alpha1
+kind: SleepInfo
+metadata:
+  name: working-hours
+  namespace: {{ .Values.namespace.name }}
+spec:
+  weekdays: {{ .Values.sleep.weekdays | quote }}
+  sleepAt: {{ .Values.sleep.sleepAt | quote }}
+  wakeUpAt: {{ .Values.sleep.wakeUpAt | quote }}
+  timeZone: {{ .Values.sleep.timeZone | quote }}
+  excludeRef:
+    - matchLabels:
+        gateway.istio.io/managed: istio.io-mesh-controller
+{{- end }}

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: catalog
+description: Catalog — products, pricing and stock write model (HTTP service)
+version: 1.1.0
+appVersion: "1.1.0"
+dependencies:
+  - name: app
+    version: 1.1.0
+    repository: "file://../../app"

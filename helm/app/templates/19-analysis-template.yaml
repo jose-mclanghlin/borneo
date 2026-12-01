@@ -1,0 +1,17 @@
+{{- if include "chart.rolloutEnabled" . }}
+{{- range .Values.rollout.analysisTemplates }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Values.namespace.name }}
+spec:
+  {{- with .args }}
+  args:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  metrics:
+    {{- toYaml .metrics | nindent 4 }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,26 @@
+# Minimal service used by the unit tests.
+namespace:
+  name: demo
+  primary: true
+service:
+  name: demo-svc
+  type: ClusterIP
+  port: 8080
+  targetPort: 8080
+  selector:
+    app: demo
+deployment:
+  name: demo-deployment
+  replicas: 3
+  labels:
+    app: demo
+  container:
+    name: demo
+    image: registry.example.com/demo:1.4.2
+    ports:
+      - containerPort: 8080
+    envFrom: []
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi

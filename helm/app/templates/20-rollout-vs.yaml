@@ -1,0 +1,24 @@
+{{- if and (include "chart.rolloutEnabled" .) .Values.rollout.virtualService }}
+{{- $vs := .Values.rollout.virtualService }}
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: {{ required "rollout.virtualService.name is required" $vs.name }}
+  namespace: {{ .Values.namespace.name }}
+spec:
+  hosts:
+    - {{ required "rollout.virtualService.host is required" $vs.host }}
+  http:
+    - name: {{ required "rollout.virtualService.route is required" $vs.route }}
+      route:
+        - destination:
+            host: {{ required "rollout.virtualService.stable is required" $vs.stable }}
+          weight: 100
+        - destination:
+            host: {{ required "rollout.virtualService.canary is required" $vs.canary }}
+          weight: 0
+      {{- with $vs.retries }}
+      retries:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
