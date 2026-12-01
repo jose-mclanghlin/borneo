@@ -1,9 +1,9 @@
 apiVersion: v2
 name: promotions-sync-worker
 description: Promotions Sync Worker — Temporal worker that reconciles catalog and customer data with a promotions provider
-version: 1.1.0
-appVersion: "1.1.0"
+version: 1.2.0
+appVersion: "1.2.0"
 dependencies:
   - name: app
-    version: 1.1.0
+    version: 1.2.0
     repository: "file://../../app"

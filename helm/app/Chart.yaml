@@ -3,5 +3,5 @@ name: app
 description: Shared application chart that renders the Kubernetes resources for every service in helm/charts.
 type: application
 # version and appVersion are set by semantic-release on each release.
-version: 1.1.0
-appVersion: "1.1.0"
+version: 1.2.0
+appVersion: "1.2.0"
