@@ -46,7 +46,7 @@ are placeholders.
 | **Service mesh** | Istio ambient namespaces, `VirtualService` routing with timeout and CORS, optional waypoints. |
 | **Health checks** | Readiness, liveness and startup probes; the startup probe gives slow starts time before liveness applies. |
 | **Validation** | `values.schema.json` rejects unknown keys in the core blocks, so a typo fails at lint time. |
-| **Testing** | 17 helm-unittest cases cover the chart's behavior; kubeconform validates every rendered manifest against Kubernetes and CRD schemas. |
+| **Testing** | 19 helm-unittest cases cover the chart's behavior; kubeconform validates every rendered manifest against Kubernetes and CRD schemas. |
 
 The shared chart also supports features the examples do not use: HPA, VPA,
 Ingress, PVC, Istio waypoints, Argo CD hook migration Jobs, Argo Rollouts
@@ -106,8 +106,15 @@ rolling back means reverting the commit.
 
 | Service | Type | Rendered resources |
 | --- | --- | --- |
-| [`catalog`](helm/charts/catalog/values.yaml) | HTTP API exposed at `api.example.com/catalog` | Namespace, LimitRange, ConfigMap, SecretStore, ExternalSecret, Service, Deployment, PodDisruptionBudget, VirtualService |
+| [`catalog`](helm/charts/catalog/values.yaml) | HTTP API exposed at `api.example.com/catalog/` (rewritten to `/`) | Namespace, LimitRange, ConfigMap, SecretStore, ExternalSecret, Service, Deployment, PodDisruptionBudget, VirtualService |
 | [`promotions-sync-worker`](helm/charts/promotions-sync-worker/values.yaml) | Temporal worker that runs scheduled reconciliations | Namespace, LimitRange, ConfigMap, SecretStore, ExternalSecret, ServiceAccount, Service, Deployment, PodDisruptionBudget |
+
+Both services run [podinfo](https://github.com/stefanprodan/podinfo)
+(`ghcr.io/stefanprodan/podinfo:6.17.0`) as a stand-in for the real
+application, so the probes hit endpoints that exist: `/readyz` for readiness
+and `/healthz` for liveness and startup, on port `9898`. The ConfigMap sets
+`PODINFO_UI_MESSAGE`, so each pod reports which service it is. The rest of the
+configuration and the secret mappings show what a real service would receive.
 
 ## Add a new service
 
@@ -175,7 +182,8 @@ Reloader, VPA and Argo Rollouts are cluster prerequisites.
 Unit tests use [helm-unittest](https://github.com/helm-unittest/helm-unittest)
 and live in [`helm/app/tests`](helm/app/tests). They cover namespace
 ownership, security defaults, the version label, spread constraints, probes,
-Reloader annotations, PodDisruptionBudgets, External Secrets and schema errors.
+Reloader annotations, PodDisruptionBudgets, External Secrets, VirtualService
+rewrites and schema errors.
 
 ```bash
 helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v1.2.1

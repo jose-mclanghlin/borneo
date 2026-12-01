@@ -101,7 +101,7 @@ The schema also permits an object there, but the template emits that value as
 | --- | --- |
 | `configMap` | `name`, `data`, optional annotations; data values are quoted as strings |
 | `pvc` | `name`, `labels`, `accessMode`, `size`, optional `storageClass` |
-| `virtualService` | Shared host/gateway plus a single route or `routes` list; timeout, retries and CORS supported |
+| `virtualService` | Shared host/gateway plus a single route or `routes` list; optional `rewrite` (URI prefix rewrite), timeout, retries and CORS supported |
 | `externalVirtualService` | Same shape as `virtualService`; a second VirtualService, normally bound to the external gateway with only the publicly reachable paths |
 | `hpa` | Name, min/max replicas and CPU/memory utilization targets; targets the selected workload kind |
 | `vpa` | Name, labels, update mode and min/max container resources; targets the Deployment |
