@@ -4,6 +4,7 @@
        routes list, so one VirtualService can own every path of a namespace. */}}
 {{- $routes := $vs.routes | default (list (dict
       "uriPrefix" $vs.uriPrefix
+      "rewrite" $vs.rewrite
       "method" $vs.method
       "headerUser" $vs.headerUser
       "queryVersion" $vs.queryVersion
@@ -46,6 +47,10 @@ spec:
             version:
               exact: {{ .queryVersion }}
         {{- end }}
+      {{- with .rewrite }}
+      rewrite:
+        uri: {{ . }}
+      {{- end }}
       route:
         - destination:
             host: {{ .destinationHost | default $vs.destinationHost }}

@@ -1,0 +1,44 @@
+suite: virtual service
+templates:
+  - templates/06-vs.yaml
+values:
+  - values/base.yaml
+set:
+  externalVirtualService:
+    name: demo-external
+    host: api.example.com
+    gateway: istio-ingress/external-gateway
+    timeout: 30s
+    routes:
+      - uriPrefix: /demo/
+        rewrite: /
+        destinationHost: demo-svc.demo.svc.cluster.local
+        destinationPort: 8080
+      - uriPrefix: /legacy
+        destinationHost: legacy-svc.demo.svc.cluster.local
+        destinationPort: 8081
+tests:
+  - it: routes a prefix and rewrites it before reaching the service
+    asserts:
+      - isKind:
+          of: VirtualService
+      - equal:
+          path: spec.http[0].match[0].uri.prefix
+          value: /demo/
+      - equal:
+          path: spec.http[0].rewrite.uri
+          value: /
+      - equal:
+          path: spec.http[0].route[0].destination.port.number
+          value: 8080
+      - equal:
+          path: spec.http[0].timeout
+          value: 30s
+
+  - it: leaves routes without rewrite untouched
+    asserts:
+      - notExists:
+          path: spec.http[1].rewrite
+      - equal:
+          path: spec.http[1].route[0].destination.host
+          value: legacy-svc.demo.svc.cluster.local
