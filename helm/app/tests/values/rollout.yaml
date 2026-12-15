@@ -1,0 +1,36 @@
+# Argo Rollouts canary. CI renders the shared chart with base.yaml plus this
+# file and validates the output with kubeconform.
+rollout:
+  enabled: true
+  strategy:
+    canary:
+      stableService: demo-svc
+      canaryService: demo-canary
+      trafficRouting:
+        istio:
+          virtualService:
+            name: demo-rollout
+            routes:
+              - primary
+      steps:
+        - setWeight: 20
+        - pause: {}
+  virtualService:
+    name: demo-rollout
+    host: demo-svc
+    route: primary
+    stable: demo-svc
+    canary: demo-canary
+  analysisTemplates:
+    - name: demo-smoke
+      metrics:
+        - name: smoke
+          provider:
+            job:
+              spec:
+                template:
+                  spec:
+                    restartPolicy: Never
+                    containers:
+                      - name: smoke
+                        image: registry.example.com/smoke:1.0.0

@@ -301,7 +301,7 @@
         },
         "selector": { "type": "object", "additionalProperties": { "type": "string" } }
       },
-      "not": { "required": ["minAvailable", "maxUnavailable"] }
+      "not": { "type": "object", "required": ["minAvailable", "maxUnavailable"] }
     },
 
     "ingress": {

@@ -11,7 +11,7 @@ spec:
     {{- include "chart.workloadRef" . | nindent 4 }}
     name: {{ .Values.deployment.name }}
   updatePolicy:
-    updateMode: {{ .Values.vpa.updateMode }}
+    updateMode: {{ .Values.vpa.updateMode | quote }}
   resourcePolicy:
     containerPolicies:
       - containerName: {{ .Values.deployment.container.name }}

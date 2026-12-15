@@ -1,0 +1,64 @@
+# Optional resources the example services do not use. CI renders the shared
+# chart with base.yaml plus this file and validates the output with kubeconform.
+service:
+  useWaypoint: true
+
+serviceAccount:
+  name: demo
+
+secretStore:
+  name: vault
+  provider:
+    type: vault
+    vault:
+      server: https://vault.example.com
+      path: secret
+      version: v2
+      auth:
+        tokenSecretRef:
+          name: vault-token
+          key: token
+
+hpa:
+  name: demo-hpa
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 80
+
+vpa:
+  name: demo-vpa
+  labels:
+    app: demo
+  updateMode: "Off"
+  minAllowed:
+    cpu: 50m
+    memory: 64Mi
+  maxAllowed:
+    cpu: "1"
+    memory: 1Gi
+  controlledResources:
+    - cpu
+    - memory
+
+pvc:
+  name: demo-data
+  labels:
+    app: demo
+  accessMode: ReadWriteOnce
+  size: 1Gi
+
+ingress:
+  name: demo-ingress
+  className: nginx
+  hosts:
+    - host: demo.example.com
+      paths:
+        - path: /
+
+waypoint:
+  enabled: true
+
+migration:
+  enabled: true
+  command:
+    - ./migrate

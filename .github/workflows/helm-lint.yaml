@@ -76,6 +76,26 @@ jobs:
           tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
           sudo install kubeconform /usr/local/bin/kubeconform
 
+      - name: Lint, render and validate the shared chart
+        run: |
+          set -euo pipefail
+          crd_schemas='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
+          helm lint helm/app --strict
+
+          # Optional resources that the example services do not render.
+          for features in optional-features rollout; do
+            echo "──── $features ────"
+            helm template demo helm/app \
+              -f helm/app/tests/values/base.yaml \
+              -f "helm/app/tests/values/$features.yaml" > "rendered-$features.yaml"
+            kubeconform -strict -summary \
+              -kubernetes-version "$KUBERNETES_VERSION" \
+              -schema-location default \
+              -schema-location "$crd_schemas" \
+              "rendered-$features.yaml"
+          done
+
       - name: Lint, render and validate every service chart
         run: |
           set -euo pipefail
