@@ -44,7 +44,7 @@ Supply meaningful service values rather than deploying defaults unchanged.
 
 Optional maps normally default to `null` or are absent. Setting an unrecognized
 `enabled: false` inside a non-empty map does not disable that resource.
-The current tree has no `03-secret.yaml` template and no generic opaque-Secret
+The current tree has no `03-secret.yaml` template and no opaque Secret
 resource controlled by a `secret` key.
 
 [`_helper.tpl`](templates/_helper.tpl) contains named helpers and
@@ -227,7 +227,7 @@ Review every consumer affected by a default, schema, name, selector or template
 change. Rebuild their local dependencies before lint and rendering; an old
 `app-<version>.tgz` archive can otherwise hide changes to `helm/app`.
 
-Keep the chart generic and optional features opt-in. A breaking key change
+Keep the chart reusable and optional features opt-in. A breaking key change
 requires a consumer migration plan. Update this guide, the schema and the
 root README with the same reviewed change.
 
