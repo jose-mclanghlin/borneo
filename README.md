@@ -10,14 +10,18 @@
 
 **One reusable Helm chart that packages every microservice on the platform.**
 Each service only declares what makes it different (image, ports, config,
-secrets, routes); the shared chart turns that into production-ready Kubernetes
-resources with secure, highly available defaults.
+secrets, routes); the shared chart turns that into Kubernetes resources with
+secure defaults and opt-in settings for high availability.
 
-Borneo works on EKS, GKE, AKS, k3s or kind. It is modeled
-on a GitOps platform that runs dozens of services with Istio ambient mesh,
-External Secrets Operator and Argo CD. This repository contains the shared chart
-and two example services. All names, domains, registry paths and account IDs
-are placeholders.
+The templates are not tied to a cloud provider, so Borneo is designed for any
+conformant cluster, such as EKS, GKE, AKS, k3s or kind. CI validates the
+manifests against the Kubernetes 1.33 schemas; it does not deploy to a cluster.
+
+It is modeled on a GitOps platform that runs dozens of services with Istio
+ambient mesh, External Secrets Operator and Argo CD. This repository contains
+the shared chart and two example services; the Argo CD `Application` manifests
+are not included. All names, domains, registry paths and account IDs are
+placeholders.
 
 ## Contents
 
@@ -34,24 +38,24 @@ are placeholders.
 
 ## Highlights
 
-| Area | What the chart does |
+| Area | What the chart provides |
 | --- | --- |
 | **Reuse** | One chart for every service. A service is a `Chart.yaml` plus a `values.yaml` with overrides under `app:`. |
 | **Opt-in resources** | Most resources render only when their value map is non-empty, so a service declares only what it needs. |
-| **Zero-downtime deploys** | Surge-only `RollingUpdate` (`maxSurge: 1`, `maxUnavailable: 0`), `minReadySeconds`, a `preStop` sleep, a termination grace period and a PodDisruptionBudget. |
-| **High availability** | Replicas spread across nodes and zones with `topologySpreadConstraints`; `matchLabelKeys: [pod-template-hash]` counts only the new revision during a rollout. |
+| **Zero-downtime deploys** | Supported per service and configured in both examples: surge-only `RollingUpdate` (`maxSurge: 1`, `maxUnavailable: 0`), `minReadySeconds`, a `preStop` sleep, a termination grace period and a PodDisruptionBudget. |
+| **High availability** | Configured in both examples: three replicas spread across nodes and zones with `topologySpreadConstraints`; `matchLabelKeys: [pod-template-hash]` counts only the new revision during a rollout. |
 | **Secrets** | Nothing sensitive in Git: a `SecretStore` reads AWS Secrets Manager (or any External Secrets provider, such as Vault, GCP or Azure) and an `ExternalSecret` maps JSON properties to environment variables. |
 | **Config reloads** | Stakater Reloader annotations restart pods when their ConfigMap or Secret changes. |
 | **Security** | Non-root UID/GID `10001`, `RuntimeDefault` seccomp, no privilege escalation, all capabilities dropped, Pod Security Standard labels and a namespace `LimitRange`. |
 | **Service mesh** | Istio ambient namespaces, `VirtualService` routing with timeout and CORS, optional waypoints. |
 | **Health checks** | Readiness, liveness and startup probes; the startup probe gives slow starts time before liveness applies. |
 | **Validation** | `values.schema.json` rejects unknown keys in the core blocks, so a typo fails at lint time. |
-| **Testing** | 19 helm-unittest cases cover the chart's behavior; kubeconform validates every rendered manifest against Kubernetes and CRD schemas. |
+| **Testing** | 20 helm-unittest cases cover the chart's behavior; kubeconform validates the example services and most optional features against Kubernetes and CRD schemas. |
 
 The shared chart also supports features the examples do not use: HPA, VPA,
 Ingress, PVC, Istio waypoints, Argo CD hook migration Jobs, Argo Rollouts
-(canary Services, AnalysisTemplates, rollout VirtualService) and SleepInfo
-working-hours scaling. See the [chart reference](helm/app/README.md).
+(canary Services, AnalysisTemplates, rollout VirtualService) and kube-green
+SleepInfo working-hours scaling. See the [chart reference](helm/app/README.md).
 
 ## Architecture
 
@@ -78,9 +82,9 @@ flowchart LR
     PDB["PodDisruptionBudget"] -.-> P
 ```
 
-Argo CD renders the charts and reconciles the resources. It does not create a
-Helm release per service, so `helm rollback` is not part of the workflow:
-rolling back means reverting the commit.
+In this model, Argo CD renders the charts and reconciles the resources. It does
+not create a Helm release per service, so `helm rollback` is not part of the
+workflow: rolling back means reverting the commit.
 
 ## Repository layout
 
@@ -116,6 +120,9 @@ and `/healthz` for liveness and startup, on port `9898`. The ConfigMap sets
 `PODINFO_UI_MESSAGE`, so each pod reports which service it is. The rest of the
 configuration and the secret mappings show what a real service would receive.
 
+Both examples select nodes labeled `example.com/nodepool: arm64`. Change or
+remove `nodeSelector` to schedule them on your own cluster.
+
 ## Add a new service
 
 1. Create `helm/charts/<service>/Chart.yaml` that depends on the shared chart:
@@ -126,7 +133,7 @@ configuration and the secret mappings show what a real service would receive.
    version: 1.0.0
    dependencies:
      - name: app
-       version: 1.0.0   # must match helm/app/Chart.yaml
+       version: 1.2.0   # must match helm/app/Chart.yaml
        repository: file://../../app
    ```
 
@@ -153,6 +160,7 @@ configuration and the secret mappings show what a real service would receive.
          image: registry.example.com/example-api:1.0.0
          ports:
            - containerPort: 8080
+         envFrom: []          # list the ConfigMap and Secret here once you add them
    ```
 
 3. Add maps such as `configMap`, `externalSecret`, `podDisruptionBudget` or
@@ -174,16 +182,17 @@ helm lint "$chart" --strict
 helm template catalog "$chart"
 ```
 
-Rendering does not install CRDs. Istio, External Secrets Operator, Stakater
-Reloader, VPA and Argo Rollouts are cluster prerequisites.
+Rendering does not install CRDs or controllers. Each feature a service uses
+needs its own in the cluster: Istio, External Secrets Operator, Stakater
+Reloader, VPA, Argo Rollouts, Gateway API (waypoints) or kube-green (SleepInfo).
 
 ## Test and validate
 
 Unit tests use [helm-unittest](https://github.com/helm-unittest/helm-unittest)
 and live in [`helm/app/tests`](helm/app/tests). They cover namespace
 ownership, security defaults, the version label, spread constraints, probes,
-Reloader annotations, PodDisruptionBudgets, External Secrets, VirtualService
-rewrites and schema errors.
+Reloader annotations, PodDisruptionBudgets, External Secrets, SecretStore
+providers, VirtualService rewrites and schema errors.
 
 ```bash
 helm plugin install https://github.com/helm-unittest/helm-unittest.git --version v1.2.1
@@ -209,11 +218,14 @@ and push to `main`:
 
 1. **Unit tests**: `helm unittest helm/app`.
 2. **Lint, render and validate**: `helm lint --strict`, `helm template` and
-   `kubeconform` for every chart in `helm/charts/`.
+   `kubeconform` for the shared chart with its
+   [optional features](helm/app/tests/values) and for every chart in
+   `helm/charts/`.
 3. **Release** (push to `main` only, after both jobs pass):
    [semantic-release](https://semantic-release.gitbook.io/) reads the
    [Conventional Commits](https://www.conventionalcommits.org/) since the last
-   tag, sets every `Chart.yaml` to the new version, then creates the `vX.Y.Z`
+   tag, sets every `Chart.yaml` and the README examples to the new version,
+   then creates the `vX.Y.Z`
    tag, a GitHub Release with notes and an updated [`CHANGELOG.md`](CHANGELOG.md).
 
 | Commit type | Version bump |

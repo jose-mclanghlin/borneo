@@ -104,13 +104,13 @@ The schema also permits an object there, but the template emits that value as
 | `virtualService` | Shared host/gateway plus a single route or `routes` list; optional `rewrite` (URI prefix rewrite), timeout, retries and CORS supported |
 | `externalVirtualService` | Same shape as `virtualService`; a second VirtualService, normally bound to the external gateway with only the publicly reachable paths |
 | `hpa` | Name, min/max replicas and CPU/memory utilization targets; targets the selected workload kind |
-| `vpa` | Name, labels, update mode and min/max container resources; targets the Deployment |
+| `vpa` | Name, labels, update mode and min/max container resources; targets the selected workload kind |
 | `externalSecret` | Name, namespace, store reference and `data` mappings; `refreshInterval` defaults to `5m` |
 | `serviceAccount` | Optional name and annotations; name falls back to `secrets-reader` |
 | `registry` | Secret name and registry host/user/password; renders encoded registry credentials |
 | `ingress` | Name, class, annotations and hosts/paths; optional TLS requires both `enableTLS` and `tls` |
 | `podDisruptionBudget` | Name, selector and availability fields; preserve selector consistency |
-| `secretStore` | Provider settings and authentication ServiceAccount reference |
+| `secretStore` | `provider.type` plus provider settings, and an authentication ServiceAccount reference for AWS. For other providers, set the block ESO expects (for example `provider.vault`); it is passed through without `type` |
 
 `ExternalSecret` uses `external-secrets.io/v1`, `creationPolicy: Owner` and
 individual `secretKey` to `remoteKey` mappings, with optional JSON `property`. Set its namespace explicitly.
@@ -160,13 +160,15 @@ Argo Rollouts must be installed in the cluster.
   inspect zero-valued settings rather than assuming they appear unchanged.
 - Optional VirtualService method, header and query fields become separate
   match entries. Inspect routing semantics before combining them.
-- Helm rendering does not install CRDs or controllers. ESO, Istio, VPA and
-  ingress controllers are environment prerequisites managed elsewhere.
+- Helm rendering does not install CRDs or controllers. ESO, Istio, Gateway API,
+  VPA, Argo Rollouts, Reloader, kube-green and ingress controllers are
+  environment prerequisites managed elsewhere, each needed only when used.
 
 ## Additional features
 
-Waypoints, migration Jobs, image-derived pod version labels and namespace
-working hours (SleepInfo) are opt-in through their own value maps.
+Waypoints, migration Jobs and namespace working hours (kube-green SleepInfo)
+are opt-in through their own value maps. Every pod also gets a `version` label
+derived from its image tag or digest.
 Migration-enabled workloads receive a later sync wave than their Job.
 Shared-template changes require rebuilt dependencies across every
 consumer catalog.
@@ -187,7 +189,7 @@ version: 1.0.0
 appVersion: "1.0.0"
 dependencies:
   - name: app
-    version: 1.0.0   # must match helm/app/Chart.yaml
+    version: 1.2.0   # must match helm/app/Chart.yaml
     repository: file://../../app
 ```
 

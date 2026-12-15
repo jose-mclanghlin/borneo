@@ -19,4 +19,8 @@ for chart in "$root"/helm/charts/*/Chart.yaml; do
   sed -i -E "/^  - name: app$/,/^    repository:/ s/^(    version: ).*/\1${version}/" "$chart"
 done
 
+# The README examples pin the same dependency version.
+sed -i -E "s/^( *version: )[^ ]+( +# must match helm\/app\/Chart\.yaml)$/\1${version}\2/" \
+  "$root/README.md" "$root/helm/app/README.md"
+
 echo "Charts set to ${version}"
