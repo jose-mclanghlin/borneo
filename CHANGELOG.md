@@ -1,3 +1,9 @@
+## [1.2.1](https://github.com/jose-mclanghlin/borneo/compare/v1.2.0...v1.2.1) (2026-12-15)
+
+### Bug Fixes
+
+* render valid non-AWS SecretStores, VPA updateMode Off and default values ([26394a8](https://github.com/jose-mclanghlin/borneo/commit/26394a871fd40805672199522cb0a2a95612f3aa))
+
 ## [1.2.0](https://github.com/jose-mclanghlin/borneo/compare/v1.1.0...v1.2.0) (2026-12-01)
 
 ### Features

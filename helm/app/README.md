@@ -189,7 +189,7 @@ version: 1.0.0
 appVersion: "1.0.0"
 dependencies:
   - name: app
-    version: 1.2.0   # must match helm/app/Chart.yaml
+    version: 1.2.1   # must match helm/app/Chart.yaml
     repository: file://../../app
 ```
 
